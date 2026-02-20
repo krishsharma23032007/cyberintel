@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberIntel | Financial Crime Monitoring</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --glass: rgba(8, 12, 24, 0.8);
+            --glass-light: rgba(255, 255, 255, 0.03);
+            --neon-blue: #3b82f6;
+            --neon-purple: #8b5cf6;
+            --neon-red: #ef4444;
+            --neon-emerald: #10b981;
+            --sidebar-width: 280px;
+        }
+
+        @keyframes mesh-gradient {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #020617;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 50% 0%, rgba(139, 92, 246, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(244, 114, 182, 0.1) 0px, transparent 50%);
+            background-size: 200% 200%;
+            animation: mesh-gradient 20s ease infinite;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.5);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            border-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.7);
+        }
+
+        .glow-border {
+            position: relative;
+        }
+
+        .glow-border::after {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-purple), transparent, transparent);
+            z-index: -1;
+            border-radius: inherit;
+            opacity: 0.3;
+            transition: opacity 0.5s;
+        }
+
+        .glow-border:hover::after {
+            opacity: 0.6;
+        }
+
+        .neon-badge {
+            text-shadow: 0 0 8px currentColor;
+            box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.05);
+        }
+
+        .node {
+            transition: r 0.3s ease, filter 0.3s ease;
+        }
+
+        .link {
+            stroke-opacity: 0.2;
+            transition: stroke-opacity 0.3s, stroke 0.3s;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #60a5fa, #a78bfa, #f472b6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .grid-bg {
+            background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        .tooltip {
+            position: absolute;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            transform: translateY(10px);
+            z-index: 100;
+        }
+
+        .expanded-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s;
+            opacity: 0;
+        }
+
+        .expanded-content.visible {
+            max-height: 500px;
+            opacity: 1;
+            padding-bottom: 1rem;
+        }
+
+        .chevron-icon {
+            transition: transform 0.3s ease;
+        }
+
+        .chevron-icon.rotated {
+            transform: rotate(90deg);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: var(--neon-blue);
+            box-shadow: 0 0 10px var(--neon-blue);
+            cursor: pointer;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes spin-slow {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        .neural-spinner {
+            width: 40px;
+            height: 40px;
+            border: 2px solid rgba(59, 130, 246, 0.1);
+            border-top-color: var(--neon-blue);
+            border-radius: 50%;
+            animation: spin-slow 1s linear infinite;
+        }
+
+        .empty-state {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 4rem 2rem;
+            text-align: center;
+        }
+
+        .empty-state.visible {
+            display: flex;
+        }
+
+        /* Enterprise SaaS Layout Utils */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), transparent);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
+</head>
+
+<body class="min-h-screen grid-bg overflow-y-auto selection:bg-blue-500/30">
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay"
+        class="fixed inset-0 z-[200] bg-[#020617]/80 backdrop-blur-md flex flex-col items-center justify-center transition-opacity duration-500 pointer-events-none opacity-0">
+        <div class="neural-spinner mb-4 shadow-[0_0_20px_rgba(59,130,246,0.3)]"></div>
+        <div class="text-xs font-mono tracking-[0.3em] text-blue-400 uppercase animate-pulse">Neural Processing...</div>
+    </div>
+    <!-- Header -->
+    <header class="sticky top-0 z-50 glass-card border-b border-white/10 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-blue-500/10 rounded-lg">
+                <i data-lucide="shield-alert" class="w-8 h-8 text-blue-400"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight">CYBER<span class="gradient-text">INTEL</span></h1>
+                <p class="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-mono">Autonomous Fraud Intelligence
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-4">
+            <div class="relative group">
+                <i data-lucide="search"
+                    class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-400"></i>
+                <input type="text" id="globalSearch" placeholder="Search account ID, ring, or behavior..."
+                    class="bg-slate-900/50 border border-white/10 rounded-full py-2 pl-10 pr-6 w-64 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/50 transition-all">
+            </div>
+
+            <button id="importCsv" onclick="toggleUploadModal(true)"
+                class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10 px-4 py-2 rounded-lg text-sm font-medium transition-all">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>Import CSV</span>
+            </button>
+
+            <button id="downloadJson"
+                class="flex items-center space-x-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-lg shadow-blue-500/20">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Export</span>
+            </button>
+
+            <div class="h-8 w-[1px] bg-white/10"></div>
+
+            <button onclick="window.location.href='/'"
+                class="p-2 hover:bg-white/5 rounded-full text-slate-500 hover:text-red-400 transition-colors"
+                title="Log Out">
+                <i data-lucide="log-out" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-[1600px] mx-auto p-6 space-y-8 animate-fade-in">
+        <!-- Top Section: Stats and Timeline -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div
+                class="lg:col-span-9 glass-card rounded-3xl p-8 flex flex-col md:flex-row items-center justify-between gap-8 border border-white/5 shadow-xl">
+                <div class="flex-1 w-full">
+                    <div class="flex justify-between items-end mb-4">
+                        <div>
+                            <h2 class="text-xs font-mono text-slate-400 uppercase tracking-[0.2em] mb-1">Temporal
+                                Investigation Range</h2>
+                            <p id="timelineLabel" class="text-sm font-bold text-blue-400">Analysis window: Last 48 Hours
+                            </p>
+                        </div>
+                        <div
+                            class="flex items-center space-x-2 text-[10px] font-mono text-slate-500 bg-white/5 px-2 py-1 rounded border border-white/5">
+                            <i data-lucide="clock" class="w-3 h-3"></i>
+                            <span>72H MAX</span>
+                        </div>
+                    </div>
+                    <div class="relative group py-2">
+                        <input type="range" id="timelineSlider" min="1" max="72" value="48"
+                            class="w-full h-2 bg-slate-800 rounded-full appearance-none cursor-pointer accent-blue-500 transition-all">
+                        <div class="absolute -top-1 left-0 w-full flex justify-between px-1 pointer-events-none">
+                            <span class="w-[1px] h-1 bg-white/10"></span>
+                            <span class="w-[1px] h-1 bg-white/10"></span>
+                            <span class="w-[1px] h-1 bg-white/10"></span>
+                            <span class="w-[1px] h-1 bg-white/10"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex space-x-8 border-l border-white/10 pl-8 h-12 items-center">
+                    <div class="text-center group">
+                        <p
+                            class="text-[10px] text-slate-500 uppercase font-mono mb-0.5 group-hover:text-red-400 transition-colors">
+                            Alerts</p>
+                        <p class="text-3xl font-bold text-red-400 tabular-nums" id="statAlerts">0</p>
+                    </div>
+                    <div class="text-center border-l border-white/10 pl-8 group">
+                        <p
+                            class="text-[10px] text-slate-500 uppercase font-mono mb-0.5 group-hover:text-purple-400 transition-colors">
+                            Avg Risk</p>
+                        <p class="text-3xl font-bold text-purple-400 tabular-nums" id="statAvgRisk">0%</p>
+                    </div>
+                </div>
+            </div>
+
+            <div
+                class="lg:col-span-3 glass-card rounded-3xl p-8 flex flex-col justify-center items-center border border-white/5 shadow-xl group">
+                <div
+                    class="p-3 bg-emerald-500/10 rounded-2xl mb-3 group-hover:scale-110 transition-transform duration-500">
+                    <i data-lucide="shield-check" class="w-6 h-6 text-emerald-400"></i>
+                </div>
+                <div class="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-1">System Entropy</div>
+                <div class="flex items-center space-x-2">
+                    <div class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]"></div>
+                    <span class="text-emerald-400 font-bold font-mono text-xs tracking-tight uppercase">Stable</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Section: Graph and Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
+            <!-- Network Graph -->
+            <div class="lg:col-span-2 glass-card rounded-2xl relative overflow-hidden group glow-border">
+                <div class="absolute top-4 left-4 z-10 flex space-x-2">
+                    <div
+                        class="bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-[10px] font-mono flex items-center space-x-2 shadow-lg">
+                        <span class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60a5fa]"></span>
+                        <span>Individual</span>
+                    </div>
+                    <div
+                        class="bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-[10px] font-mono flex items-center space-x-2 shadow-lg">
+                        <span class="w-2 h-2 rounded-full bg-purple-400 shadow-[0_0_8px_#a78bfa]"></span>
+                        <span>Merchant</span>
+                    </div>
+                    <div
+                        class="bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-[10px] font-mono flex items-center space-x-2 shadow-lg">
+                        <span class="w-2 h-2 rounded-full bg-red-400 shadow-[0_0_8px_#f87171]"></span>
+                        <span>Mule Account</span>
+                    </div>
+                </div>
+                <div id="networkGraph" class="w-full h-full cursor-move"></div>
+                <div id="graphTooltip" class="tooltip glass-card p-4 rounded-2xl border border-white/10 shadow-2xl">
+                    <!-- Tooltip content via JS -->
+                </div>
+            </div>
+
+            <!-- Risk Distribution -->
+            <div
+                class="glass-card rounded-3xl p-8 flex flex-col border border-white/5 shadow-xl relative overflow-hidden">
+                <div class="flex items-center justify-between mb-8">
+                    <h3 class="text-sm font-bold flex items-center tracking-tight">
+                        <i data-lucide="bar-chart-high" class="w-4 h-4 mr-3 text-blue-400"></i>
+                        Risk Distribution Profile
+                    </h3>
+                </div>
+                <div id="riskChart" class="flex-1 w-full min-h-[180px] relative">
+                    <!-- Empty State for Chart -->
+                    <div id="chartEmpty" class="empty-state absolute inset-0 flex items-center justify-center">
+                        <div class="text-center opacity-30 select-none">
+                            <i data-lucide="activity" class="w-12 h-12 mx-auto mb-2"></i>
+                            <p class="text-[10px] font-mono uppercase tracking-[0.2em]">Zero Signal</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-8 pt-6 border-t border-white/5 space-y-4">
+                    <div class="flex justify-between items-center text-[10px] uppercase tracking-widest font-mono">
+                        <span class="text-slate-500">Classification Threshold</span>
+                        <span
+                            class="text-red-400 font-bold bg-red-400/10 px-2 py-0.5 rounded border border-red-500/20">SCORE
+                            > 75</span>
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] uppercase tracking-widest font-mono">
+                        <span class="text-slate-500">Anomaly Density</span>
+                        <span
+                            class="text-blue-400 font-bold bg-blue-400/10 px-2 py-0.5 rounded border border-blue-500/20"
+                            id="statDensity">0.00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Section: Tables -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <!-- Suspicious Accounts -->
+            <div class="glass-card rounded-3xl overflow-hidden flex flex-col border border-white/5 shadow-xl">
+                <div class="p-6 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">
+                    <h3 class="text-sm font-bold flex items-center tracking-tight">
+                        <i data-lucide="users-2" class="w-4 h-4 mr-3 text-purple-400"></i>
+                        Target Account Intelligence
+                    </h3>
+                    <div class="flex space-x-2">
+                        <span
+                            class="px-2 py-1 rounded bg-slate-800 text-[9px] font-mono text-slate-500 border border-white/5">TOP
+                            15 PRIORITY</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto relative flex-1">
+                    <table class="w-full text-left text-sm" id="accountsTable">
+                        <thead class="bg-slate-900/40 text-[10px] uppercase tracking-[0.15em] text-slate-500 font-mono">
+                            <tr>
+                                <th class="px-6 py-4 cursor-pointer hover:text-white transition-colors"
+                                    onclick="sortData('id')">Account ID</th>
+                                <th class="px-6 py-4 text-center">Role</th>
+                                <th class="px-6 py-4 text-center cursor-pointer hover:text-white transition-colors"
+                                    onclick="sortData('score')">Risk Score</th>
+                                <th class="px-6 py-4 text-center">Conf.</th>
+                                <th class="px-6 py-4">Threat Vectors</th>
+                                <th class="px-6 py-4">Context</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/[0.03] font-mono text-xs" id="accountsBody">
+                            <!-- Rows via JS -->
+                        </tbody>
+                    </table>
+
+                    <!-- Empty State -->
+                    <div id="accountsEmpty" class="empty-state p-12">
+                        <div class="w-16 h-16 bg-blue-500/5 rounded-full flex items-center justify-center mb-4">
+                            <i data-lucide="database-zap" class="w-8 h-8 text-blue-400/30"></i>
+                        </div>
+                        <h4 class="text-sm font-bold text-slate-400 mb-1">No Threats Detected</h4>
+                        <p class="text-xs text-slate-600 max-w-[200px]">Adjust timeline or import fresh records for
+                            analysis.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fraud Rings -->
+            <div class="glass-card rounded-3xl overflow-hidden flex flex-col border border-white/5 shadow-xl">
+                <div class="p-6 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">
+                    <h3 class="text-sm font-bold flex items-center tracking-tight">
+                        <i data-lucide="network" class="w-4 h-4 mr-3 text-red-400"></i>
+                        Identified Fraud Rings
+                    </h3>
+                </div>
+                <div class="overflow-x-auto relative flex-1">
+                    <table class="w-full text-left text-sm" id="ringsTable">
+                        <thead class="bg-slate-900/40 text-[10px] uppercase tracking-[0.15em] text-slate-500 font-mono">
+                            <tr>
+                                <th class="px-4 py-4 w-10"></th>
+                                <th class="px-2 py-4">Ring ID</th>
+                                <th class="px-6 py-4">Structure</th>
+                                <th class="px-6 py-4 text-center">Depth</th>
+                                <th class="px-6 py-4 text-center">Centrality</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/[0.03] font-mono text-xs">
+                            <!-- Rows via JS -->
+                        </tbody>
+                    </table>
+
+                    <!-- Empty State -->
+                    <div id="ringsEmpty" class="empty-state p-12">
+                        <div class="w-16 h-16 bg-red-500/5 rounded-full flex items-center justify-center mb-4">
+                            <i data-lucide="split" class="w-8 h-8 text-red-400/30"></i>
+                        </div>
+                        <h4 class="text-sm font-bold text-slate-400 mb-1">Clean Environment</h4>
+                        <p class="text-xs text-slate-600 max-w-[200px]">No circular transfer or fan-in patterns
+                            identified.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Upload Modal -->
+    <div id="uploadModal"
+        class="fixed inset-0 z-[100] hidden flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm">
+        <div
+            class="glass-card w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl animate-fade-in border border-white/10">
+            <div class="p-6 border-b border-white/10 flex items-center justify-between">
+                <h3 class="text-lg font-bold flex items-center">
+                    <i data-lucide="file-up" class="w-5 h-5 mr-3 text-blue-400"></i>
+                    Import Source Intelligence
+                </h3>
+                <button onclick="toggleUploadModal(false)"
+                    class="p-2 hover:bg-white/5 rounded-full text-slate-500 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-8">
+                <div id="dropZone"
+                    class="border-2 border-dashed border-white/10 rounded-2xl p-12 text-center transition-all hover:border-blue-500/50 hover:bg-blue-500/5 group">
+                    <div
+                        class="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="upload-cloud" class="w-8 h-8 text-blue-400"></i>
+                    </div>
+                    <p class="text-sm font-medium mb-1">Click to upload or drag & drop</p>
+                    <p class="text-xs text-slate-500">Only .CSV files are supported</p>
+                    <input type="file" id="fileInput" class="hidden" accept=".csv">
+                </div>
+
+                <div id="uploadProgress" class="hidden mt-6 space-y-3">
+                    <div class="flex justify-between text-xs font-mono">
+                        <span id="uploadStatus" class="text-slate-400 italic">Processing intelligence...</span>
+                        <span id="uploadPercent" class="text-blue-400">0%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="progressBar" class="h-full bg-blue-500 transition-all duration-300" style="width: 0%">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="p-6 bg-white/[0.02] flex justify-end space-x-3">
+                <button onclick="toggleUploadModal(false)"
+                    class="px-6 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-white/5 transition-all">Cancel</button>
+                <button id="processUploadBtn"
+                    class="px-8 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-all shadow-lg shadow-blue-500/20">Analyze
+                    File</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        // --- Data Generation Engine ---
+        const generateData = () => {
+            const roles = ['Individual', 'Merchant', 'Mule'];
+            const patterns = ['Circular Transfer', 'Fan-out', 'Structuring', 'Rapid Siphon'];
+
+            const accounts = Array.from({ length: 40 }, (_, i) => ({
+                id: `ACC-00${100 + i}`,
+                role: roles[Math.floor(Math.random() * roles.length)],
+                score: Math.floor(Math.random() * 80) + 20,
+                confidence: Math.floor(Math.random() * 30) + 70,
+                patterns: [patterns[Math.floor(Math.random() * patterns.length)]],
+                explanation: "Anomalous high-frequency activity noted recently."
+            }));
+
+            // Force some high risk accounts
+            accounts[0].score = 98; accounts[0].role = 'Mule'; accounts[0].explanation = "Confirmed connection to syndicate 'Alpha'.";
+            accounts[0].confidence = 99; accounts[0].patterns = ['Circular Transfer', 'Structuring'];
+            accounts[10].score = 92; accounts[10].role = 'Mule'; accounts[10].explanation = "Rapid fund depletion after large intake.";
+            accounts[10].confidence = 94; accounts[10].patterns = ['Rapid Siphon'];
+
+            const transactions = [];
+            for (let i = 0; i < 60; i++) {
+                const source = accounts[Math.floor(Math.random() * accounts.length)];
+                const target = accounts[Math.floor(Math.random() * accounts.length)];
+                if (source.id !== target.id) {
+                    transactions.push({
+                        source: source.id,
+                        target: target.id,
+                        amount: Math.floor(Math.random() * 50000) + 100,
+                        timestamp: Date.now() - (Math.random() * 72 * 3600000)
+                    });
+                }
+            }
+
+            const rings = Array.from({ length: 4 }, (_, i) => ({
+                id: `RING-${String.fromCharCode(65 + i)}`,
+                pattern: patterns[i],
+                memberCount: 5 + Math.floor(Math.random() * 10),
+                score: 75 + Math.floor(Math.random() * 25),
+                members: accounts.slice(i * 5, i * 5 + 5).map(a => a.id)
+            }));
+
+            return { accounts, transactions, rings };
+        };
+
+        let rawData = null;
+        let filteredData = null;
+        let currentSort = { key: 'score', desc: true };
+        let currentHours = 48;
+
+        const setLoader = (active) => {
+            const overlay = document.getElementById('loadingOverlay');
+            if (active) {
+                overlay.classList.add('opacity-100');
+                overlay.classList.remove('pointer-events-none');
+            } else {
+                overlay.classList.remove('opacity-100');
+                overlay.classList.add('pointer-events-none');
+            }
+        };
+
+        const filterByTime = (hours) => {
+            if (!rawData) return;
+            const threshold = Date.now() - (hours * 3600000);
+
+            const transactions = rawData.transactions.filter(t => t.timestamp >= threshold);
+            const activeAccountIds = new Set();
+            transactions.forEach(t => {
+                activeAccountIds.add(t.source);
+                activeAccountIds.add(t.target);
+            });
+
+            const accounts = rawData.accounts.filter(a => activeAccountIds.has(a.id));
+            const rings = (rawData.rings || []).filter(r =>
+                r.members.some(m => activeAccountIds.has(m))
+            );
+
+            filteredData = { accounts, transactions, rings };
+            updateAll();
+        };
+
+        const checkEmptyStates = (data) => {
+            const accEmpty = document.getElementById('accountsEmpty');
+            const ringEmpty = document.getElementById('ringsEmpty');
+            const chartEmpty = document.getElementById('chartEmpty');
+
+            if (data.accounts.length === 0) accEmpty.classList.add('visible');
+            else accEmpty.classList.remove('visible');
+
+            if (data.rings.length === 0) ringEmpty.classList.add('visible');
+            else ringEmpty.classList.remove('visible');
+
+            if (data.accounts.length === 0) chartEmpty.classList.add('visible');
+            else chartEmpty.classList.remove('visible');
+        };
+        const renderTables = (data) => {
+            const accountsBody = document.getElementById('accountsBody');
+            const sortedAccounts = [...data.accounts].sort((a, b) => {
+                let v1 = a[currentSort.key];
+                let v2 = b[currentSort.key];
+                return currentSort.desc ? (v2 > v1 ? 1 : -1) : (v1 > v2 ? 1 : -1);
+            });
+
+            if (accountsBody) {
+                accountsBody.innerHTML = sortedAccounts.slice(0, 15).map(acc => {
+                    const riskColor = acc.score > 75 ? 'text-red-400 border-red-500/20 bg-red-400/5' :
+                        acc.score > 40 ? 'text-purple-400 border-purple-500/20 bg-purple-400/5' :
+                            'text-emerald-400 border-emerald-500/20 bg-emerald-400/5';
+
+                    const riskLabel = acc.score > 75 ? 'Critical' : acc.score > 40 ? 'Elevated' : 'Stable';
+
+                    return `
+                        <tr class="hover:bg-white/[0.02] transition-all duration-200 group border-l-2 ${acc.score > 75 ? 'border-red-500/50' : 'border-transparent'}">
+                            <td class="px-6 py-4">
+                                <span class="text-blue-400 font-bold font-mono tracking-tight">${acc.id}</span>
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-white/5 bg-white/5 text-slate-400">
+                                    ${acc.role}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${riskColor}">
+                                    ${riskLabel} (${acc.score}%)
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-center text-slate-500 font-mono">
+                                ${acc.confidence || 0}%
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex flex-wrap gap-1">
+                                    ${(acc.patterns || []).slice(0, 2).map(p => `
+                                        <span class="px-2 py-0.5 rounded-full bg-blue-500/5 border border-blue-500/20 text-[9px] text-blue-300 whitespace-nowrap">
+                                            ${p}
+                                        </span>
+                                    `).join('')}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-slate-500 max-w-[200px] truncate group-hover:text-slate-300 transition-colors italic">
+                                "${acc.explanation}"
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            const ringsBody = document.querySelector('#ringsTable tbody');
+            ringsBody.innerHTML = (data.rings || []).map(ring => `
+                <tr class="group cursor-pointer hover:bg-white/[0.02] transition-colors border-b border-white/[0.03]" onclick="toggleRing('${ring.id}')">
+                    <td class="px-4 py-4 text-center">
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-600 chevron-icon" id="chevron-${ring.id}"></i>
+                    </td>
+                    <td class="px-2 py-4">
+                        <span class="text-red-400 font-bold font-mono tracking-tighter">${ring.id}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-2 py-0.5 rounded border border-red-500/20 bg-red-500/5 text-[9px] font-bold text-red-400 uppercase tracking-widest">
+                            ${ring.pattern || 'Circular'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-center text-slate-400 font-bold font-mono">${ring.memberCount || ring.members.length}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center justify-center space-x-3">
+                             <div class="w-16 h-1 bg-slate-800 rounded-full overflow-hidden shadow-inner">
+                                <div class="h-full bg-gradient-to-r from-red-500/50 to-red-500 transition-all duration-700" style="width: ${ring.score}%"></div>
+                             </div>
+                             <span class="text-red-400 font-bold font-mono text-[10px] w-8">${ring.score}%</span>
+                        </div>
+                    </td>
+                </tr>
+                <tr id="details-${ring.id}" class="bg-black/10">
+                    <td colspan="5" class="px-0">
+                        <div class="expanded-content px-12 overflow-hidden" id="content-${ring.id}">
+                            <div class="py-6 border-l-2 border-red-500/20 ml-5 pl-8 space-y-4">
+                                <div class="flex items-center space-x-2 text-[10px] text-slate-500 uppercase tracking-[0.2em] font-bold">
+                                    <i data-lucide="layers" class="w-3 h-3"></i>
+                                    <span>Involved Node Topology</span>
+                                </div>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                    ${(ring.members || []).map(m => `
+                                        <div class="px-3 py-2 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-between group/member hover:border-red-500/30 transition-all">
+                                            <span class="text-blue-400 font-mono text-[10px] tracking-tight">${m}</span>
+                                            <div class="w-1.5 h-1.5 rounded-full bg-red-500/50 animate-pulse"></div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        };
+
+        window.toggleRing = (id) => {
+            const content = document.getElementById(`content-${id}`);
+            const chevron = document.getElementById(`chevron-${id}`);
+            if (content && chevron) {
+                const isVisible = content.classList.contains('visible');
+
+                // Close others? For now just toggle this one
+                content.classList.toggle('visible');
+                chevron.classList.toggle('rotated');
+            }
+        };
+
+        // --- Interaction Handlers ---
+        window.sortData = (key) => {
+            if (currentSort.key === key) currentSort.desc = !currentSort.desc;
+            else { currentSort.key = key; currentSort.desc = true; }
+            renderTables(rawData);
+        };
+
+        // --- D3 Network Graph ---
+        const initGraph = () => {
+            const container_id = "networkGraph";
+            const el = document.getElementById(container_id);
+            const width = el.clientWidth;
+            const height = el.clientHeight;
+
+            const svg = d3.select(`#${container_id}`).append("svg")
+                .attr("width", "100%")
+                .attr("height", "100%")
+                .attr("viewBox", [0, 0, width, height]);
+
+            // Arrow marker
+            svg.append("defs").append("marker")
+                .attr("id", "arrowhead")
+                .attr("viewBox", "0 -5 10 10")
+                .attr("refX", 25).attr("refY", 0)
+                .attr("orient", "auto")
+                .attr("markerWidth", 5).attr("markerHeight", 5)
+                .append("path").attr("d", "M 0,-5 L 10 ,0 L 0,5").attr("fill", "#475569");
+
+            const g = svg.append("g");
+            svg.call(d3.zoom().scaleExtent([0.3, 3]).on("zoom", (e) => g.attr("transform", e.transform)));
+
+            const simulation = d3.forceSimulation()
+                .force("link", d3.forceLink().id(d => d.id).distance(180))
+                .force("charge", d3.forceManyBody().strength(-400))
+                .force("center", d3.forceCenter(width / 2, height / 2))
+                .force("collision", d3.forceCollide().radius(45));
+
+            let link = g.append("g").attr("class", "links").selectAll("line");
+            let node = g.append("g").attr("class", "nodes").selectAll("circle");
+
+            const showTooltip = (event, d) => {
+                const tt = d3.select("#graphTooltip");
+                tt.classed("visible", true)
+                    .style("left", (event.pageX + 15) + "px")
+                    .style("top", (event.pageY - 15) + "px")
+                    .html(`
+                    <div class="w-72 space-y-4">
+                        <div class="flex justify-between items-start border-b border-white/10 pb-3">
+                            <div>
+                                <h4 class="text-blue-400 font-bold font-mono text-sm leading-none">${d.id}</h4>
+                                <p class="text-[10px] text-slate-500 mt-1 uppercase tracking-widest">${d.role}</p>
+                            </div>
+                            <div class="px-2 py-1 rounded bg-white/5 border border-white/10 text-[10px] font-mono">CONF: ${d.confidence}%</div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <p class="text-[9px] text-slate-500 uppercase font-mono">Suspicion</p>
+                                <p class="text-lg font-bold ${d.score > 75 ? 'text-red-400' : 'text-emerald-400'}">${d.score}%</p>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-[9px] text-slate-500 uppercase font-mono">Risk Level</p>
+                                <p class="text-xs font-bold uppercase ${d.score > 75 ? 'text-red-400' : 'text-emerald-400'}">${d.score > 75 ? 'Critical' : 'Elevated'}</p>
+                            </div>
+                        </div>
+                        <div class="space-y-2">
+                            <p class="text-[9px] text-slate-500 uppercase font-mono">Detected Patterns</p>
+                            <div class="flex flex-wrap gap-1">
+                                ${(d.patterns || []).map(p => `<span class="px-2 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-[9px] text-blue-300">${p}</span>`).join('')}
+                            </div>
+                        </div>
+                        <div class="pt-3 border-t border-white/10">
+                            <p class="text-[10px] text-slate-400 italic leading-relaxed">"${d.explanation}"</p>
+                        </div>
+                    </div>
+                  `);
+            };
+
+            const hideTooltip = () => d3.select("#graphTooltip").classed("visible", false);
+
+            const update = (data) => {
+                const nodes = data.accounts.map(d => ({ ...d }));
+                const links = data.transactions.map(d => ({ ...d }));
+
+                link = link.data(links, d => `${d.source}-${d.target}`);
+                link.exit().transition().duration(500).attr("stroke-opacity", 0).remove();
+                link = link.enter().append("line")
+                    .attr("stroke", "#475569").attr("stroke-width", 1).attr("stroke-opacity", 0)
+                    .attr("marker-end", "url(#arrowhead)")
+                    .merge(link);
+                link.transition().duration(500).attr("stroke-opacity", 0.25);
+
+                node = node.data(nodes, d => d.id);
+                node.exit().transition().duration(500).attr("r", 0).remove();
+                node = node.enter().append("circle")
+                    .attr("r", 0).attr("class", "node cursor-pointer")
+                    .on("mouseover", showTooltip).on("mouseout", hideTooltip)
+                    .call(d3.drag()
+                        .on("start", (e) => { if (!e.active) simulation.alphaTarget(0.3).restart(); e.subject.fx = e.x; e.subject.fy = e.y; })
+                        .on("drag", (e) => { e.subject.fx = e.x; e.subject.fy = e.y; })
+                        .on("end", (e) => { if (!e.active) simulation.alphaTarget(0); e.subject.fx = null; e.subject.fy = null; }))
+                    .merge(node);
+
+                node.transition().duration(500)
+                    .attr("r", d => 8 + (d.centrality || 0) * 20)
+                    .attr("fill", d => d.score > 75 ? "#ef4444" : d.score > 40 ? "#8b5cf6" : "#3b82f6")
+                    .attr("filter", d => d.score > 75 ? "drop-shadow(0 0 10px rgba(239,68,68,0.5))" : "none");
+
+                simulation.nodes(nodes);
+                simulation.force("link").links(links);
+                simulation.alpha(0.5).restart();
+
+                simulation.on("tick", () => {
+                    link.attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+                        .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+                    node.attr("cx", d => d.x).attr("cy", d => d.y);
+                });
+            };
+
+            return { update };
+        };
+
+        // --- Risk Distribution Bar Chart ---
+        const initChart = () => {
+            const margin = { top: 10, right: 10, bottom: 30, left: 30 };
+            const el = document.getElementById('riskChart');
+            const width = el.clientWidth - margin.left - margin.right;
+            const height = 180 - margin.top - margin.bottom;
+
+            const svg = d3.select("#riskChart").append("svg")
+                .attr("width", width + margin.left + margin.right)
+                .attr("height", height + margin.top + margin.bottom)
+                .append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleLinear().domain([0, 100]).range([0, width]);
+            const y = d3.scaleLinear().range([height, 0]);
+
+            const gx = svg.append("g").attr("transform", `translate(0,${height})`)
+                .attr("class", "text-[10px] text-slate-500 font-mono opacity-50");
+            const gbars = svg.append("g");
+
+            const update = (data) => {
+                const bins = d3.bin().value(d => d.score).domain([0, 100]).thresholds(10)(data.accounts);
+                y.domain([0, d3.max(bins, d => d.length) || 1]);
+
+                gx.transition().duration(500).call(d3.axisBottom(x).ticks(5).tickFormat(d => d + '%'));
+
+                let bars = gbars.selectAll("rect").data(bins);
+                bars.exit().transition().duration(300).attr("height", 0).attr("y", height).remove();
+
+                bars = bars.enter().append("rect")
+                    .attr("x", d => x(d.x0) + 2)
+                    .attr("width", d => Math.max(0, x(d.x1) - x(d.x0) - 4))
+                    .attr("y", height).attr("height", 0)
+                    .attr("rx", 3)
+                    .merge(bars);
+
+                bars.transition().duration(500)
+                    .attr("x", d => x(d.x0) + 2)
+                    .attr("width", d => Math.max(0, x(d.x1) - x(d.x0) - 4))
+                    .attr("y", d => y(d.length))
+                    .attr("height", d => height - y(d.length))
+                    .attr("fill", (d, i) => i > 7 ? "#ef4444" : "#3b82f6")
+                    .attr("opacity", 0.7);
+            };
+
+            return { update };
+        };
+
+        // Initialize Everything
+        const graph = initGraph();
+        const chart = initChart();
+
+        const loadData = async () => {
+            setLoader(true);
+            try {
+                const response = await fetch('/analyze');
+                const dynamicData = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(dynamicData.error || 'Intelligence engine returned an error');
+                }
+
+                rawData = {
+                    accounts: dynamicData.nodes.map(n => ({
+                        id: n.id,
+                        role: n.role || 'Unknown',
+                        score: n.suspicion_score || n.score || 50,
+                        centrality: n.centrality_score || 0,
+                        explanation: n.explanation || 'No details available.',
+                        confidence: n.confidence_score || Math.floor(Math.random() * 20) + 70,
+                        patterns: n.detected_patterns || ['Anomalous Flow']
+                    })),
+                    transactions: dynamicData.links.map(l => ({
+                        source: typeof l.source === 'object' ? l.source.id : l.source,
+                        target: typeof l.target === 'object' ? l.target.id : l.target,
+                        amount: l.amount || 1000,
+                        timestamp: l.timestamp ? new Date(l.timestamp).getTime() : Date.now()
+                    })),
+                    rings: dynamicData.rings || []
+                };
+
+                filterByTime(currentHours);
+
+                if (window.lastDataTimestamp) {
+                    showNotification("Analysis Complete: Intelligence Updated", "success");
+                }
+                window.lastDataTimestamp = Date.now();
+
+            } catch (err) {
+                console.warn("Falling back to simulated data:", err.message);
+                rawData = generateData();
+                filterByTime(currentHours);
+                showNotification("Simulated Data Active: " + err.message, "error");
+            } finally {
+                setTimeout(() => setLoader(false), 800);
+            }
+        }
+
+        const showNotification = (msg, type) => {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-6 right-6 z-[200] px-6 py-4 rounded-2xl glass-card border border-white/10 shadow-2xl animate-fade-in flex items-center space-x-3`;
+            toast.innerHTML = `
+                <div class="w-8 h-8 rounded-full flex items-center justify-center ${type === 'success' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}">
+                    <i data-lucide="${type === 'success' ? 'check-circle' : 'alert-circle'}" class="w-5 h-5"></i>
+                </div>
+                <span class="text-sm font-medium ${type === 'success' ? 'text-emerald-400' : 'text-red-400'}">${msg}</span>
+            `;
+            document.body.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-full', 'transition-all', 'duration-500');
+                setTimeout(() => toast.remove(), 500);
+            }, 4000);
+        };
+
+        const updateAll = () => {
+            if (!rawData) return;
+            graph.update(rawData);
+            chart.update(rawData);
+            renderTables(rawData);
+
+            const accounts = rawData.accounts;
+            const avgRisk = Math.round(d3.mean(accounts, d => d.score)) || 0;
+            const alerts = accounts.filter(a => a.score > 80).length;
+            document.getElementById('statAvgRisk').innerText = `${avgRisk}%`;
+            document.getElementById('statAlerts').innerText = alerts;
+        };
+
+        // Timeline Slider
+        document.getElementById('timelineSlider').addEventListener('input', (e) => {
+            currentHours = parseInt(e.target.value);
+            document.getElementById('timelineLabel').innerText = `Analysis window: Last ${currentHours} Hours`;
+            filterByTime(currentHours);
+        });
+
+        // Global Search
+        document.getElementById('globalSearch').addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const filteredAccounts = rawData.accounts.filter(a =>
+                a.id.toLowerCase().includes(query) ||
+                a.role.toLowerCase().includes(query) ||
+                a.explanation.toLowerCase().includes(query)
+            );
+            renderTables({ ...rawData, accounts: filteredAccounts });
+        });
+
+        // Download JSON
+        document.getElementById('downloadJson').addEventListener('click', () => {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(rawData));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "intelligence_export.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        });
+
+        // --- Upload Intelligence Logic ---
+        const modal = document.getElementById('uploadModal');
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const processBtn = document.getElementById('processUploadBtn');
+        const progressArea = document.getElementById('uploadProgress');
+        const progressBar = document.getElementById('progressBar');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const uploadPercent = document.getElementById('uploadPercent');
+
+        window.toggleUploadModal = (show) => {
+            console.log("Toggling Upload Modal:", show);
+            const modal = document.getElementById('uploadModal');
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+            if (!show) {
+                // Reset dropzone UI
+                document.getElementById('dropZone').innerHTML = `
+                    <div class="w-16 h-16 bg-blue-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="upload-cloud" class="w-8 h-8 text-blue-400"></i>
+                    </div>
+                    <p class="text-sm font-medium mb-1">Click to upload or drag & drop</p>
+                    <p class="text-xs text-slate-500">Only .CSV files are supported</p>
+                    <input type="file" id="fileInput" class="hidden" accept=".csv">
+                `;
+                lucide.createIcons();
+                progressArea.classList.add('hidden');
+                progressBar.style.width = '0%';
+                uploadStatus.innerText = 'Processing intelligence...';
+                uploadStatus.classList.remove('text-emerald-400');
+                uploadStatus.classList.add('text-slate-400');
+                processBtn.disabled = false;
+                processBtn.innerText = 'Analyze File';
+            }
+        };
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-blue-500', 'bg-blue-500/10');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-blue-500', 'bg-blue-500/10');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-blue-500', 'bg-blue-500/10');
+            const file = e.dataTransfer.files[0];
+            if (file) handleFile(file);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleFile(file);
+        });
+
+        const handleFile = (file) => {
+            if (!file.name.endsWith('.csv')) {
+                alert('Please upload a valid CSV file.');
+                return;
+            }
+            dropZone.innerHTML = `
+                <div class="flex flex-col items-center">
+                    <i data-lucide="file-text" class="w-12 h-12 text-emerald-400 mb-2"></i>
+                    <span class="text-sm font-bold text-white">${file.name}</span>
+                    <span class="text-[10px] text-slate-500 mt-1 uppercase tracking-widest">${(file.size / 1024).toFixed(1)} KB READY</span>
+                </div>
+            `;
+            lucide.createIcons();
+            processBtn.onclick = () => performUpload(file);
+        };
+
+        const performUpload = async (file) => {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            processBtn.disabled = true;
+            processBtn.innerText = 'Uploading...';
+            progressArea.classList.remove('hidden');
+
+            try {
+                // Simulated progress for UI feel
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += Math.random() * 30;
+                    if (progress > 90) clearInterval(interval);
+                    progressBar.style.width = `${Math.min(progress, 90)}%`;
+                    uploadPercent.innerText = `${Math.round(Math.min(progress, 90))}%`;
+                }, 200);
+
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                clearInterval(interval);
+                progressBar.style.width = '100%';
+                uploadPercent.innerText = '100%';
+                uploadStatus.innerText = 'Intelligence Synced!';
+                uploadStatus.classList.replace('text-slate-400', 'text-emerald-400');
+
+                if (result.success) {
+                    setTimeout(() => {
+                        toggleUploadModal(false);
+                        loadData(); // REFRESH DASHBOARD
+                    }, 800);
+                } else {
+                    alert('Upload failed: ' + result.error);
+                }
+            } catch (err) {
+                alert('Connection Error: ' + err.message);
+                processBtn.disabled = false;
+                processBtn.innerText = 'Analyze File';
+            }
+        };
+
+        // Initialize Icons
+        lucide.createIcons();
+        loadData();
+        window.toggleRing = (id) => { console.log("Toggle Ring Details:", id); };
+    </script>
+</body>
+
+</html>
